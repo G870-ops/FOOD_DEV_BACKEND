@@ -25,7 +25,7 @@ const loginUser = async (req, res) => {
         }
 
         const token = createToken(user._id);
-        res.json({ success: true, token });
+        res.json({ success: true, token, user: { name: user.name, email: user.email, favorites: user.favorites || [] } });
 
     } catch (error) {
         console.log(error);
@@ -64,7 +64,7 @@ const registerUser = async (req, res) => {
 
         const user = await newUser.save();
         const token = createToken(user._id); 
-        res.json({ success: true, token });
+        res.json({ success: true, token, user: { name: user.name, email: user.email, favorites: user.favorites || [] } });
 
     } catch (error) {
         console.log(error);
@@ -72,4 +72,38 @@ const registerUser = async (req, res) => {
     }
 }
 
-export { loginUser, registerUser }
+// Get User Profile
+const getUserProfile = async (req, res) => {
+    try {
+        const user = await userModel.findById(req.body.userId).select("-password");
+        if (!user) {
+            return res.json({ success: false, message: "User not found" });
+        }
+        res.json({ success: true, user });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: "Error fetching profile" });
+    }
+};
+
+// Toggle Favorite Dish
+const toggleFavorite = async (req, res) => {
+    try {
+        const { userId, foodId } = req.body;
+        const user = await userModel.findById(userId);
+        if (!user) {
+            return res.json({ success: false, message: "User not found" });
+        }
+        const favs = user.favorites || [];
+        const exists = favs.includes(foodId);
+        const updatedFavs = exists ? favs.filter(id => id !== foodId) : [...favs, foodId];
+        user.favorites = updatedFavs;
+        await user.save();
+        res.json({ success: true, favorites: updatedFavs });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: "Error updating favorites" });
+    }
+};
+
+export { loginUser, registerUser, getUserProfile, toggleFavorite }

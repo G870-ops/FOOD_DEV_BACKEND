@@ -1,5 +1,5 @@
 import express from "express";
-import { addFood, listFood, removeFood } from "../controllers/foodController.js";
+import { addFood, listFood, removeFood, updateFood, addReview } from "../controllers/foodController.js";
 import multer from "multer";
 import fs from "fs";
 
@@ -29,5 +29,7 @@ const upload = multer({ storage: storage });
 foodRouter.post("/add", upload.single("image"), addFood);
 foodRouter.get("/list", listFood);
 foodRouter.post("/remove", removeFood);
+foodRouter.post("/update", updateFood);
+foodRouter.post("/review", addReview);
 
 export default foodRouter;

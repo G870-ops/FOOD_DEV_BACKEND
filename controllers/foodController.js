@@ -10,7 +10,9 @@ const addFood = async (req, res) => {
         description: req.body.description,
         price: req.body.price,
         category: req.body.category,
-        image: image_filename
+        image: image_filename,
+        isVeg: req.body.isVeg !== undefined ? req.body.isVeg === "true" || req.body.isVeg === true : true,
+        prepTime: req.body.prepTime ? Number(req.body.prepTime) : 25
     });
 
     try {
@@ -57,4 +59,55 @@ const removeFood = async (req, res) => {
     }
 };
 
-export { addFood, listFood, removeFood };
+// Update Food Item
+const updateFood = async (req, res) => {
+    try {
+        const { id, name, description, price, category, isVeg, prepTime } = req.body;
+        const updateData = {};
+        if (name !== undefined) updateData.name = name;
+        if (description !== undefined) updateData.description = description;
+        if (price !== undefined) updateData.price = Number(price);
+        if (category !== undefined) updateData.category = category;
+        if (isVeg !== undefined) updateData.isVeg = isVeg === true || isVeg === "true";
+        if (prepTime !== undefined) updateData.prepTime = Number(prepTime);
+
+        const updated = await foodModel.findByIdAndUpdate(id, updateData, { new: true });
+        if (!updated) {
+            return res.json({ success: false, message: "Food item not found" });
+        }
+        res.json({ success: true, message: "Food Updated Successfully", data: updated });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: "Error updating food" });
+    }
+};
+
+// Add Review to Food Item
+const addReview = async (req, res) => {
+    try {
+        const { foodId, userName, rating, comment } = req.body;
+        const food = await foodModel.findById(foodId);
+        if (!food) {
+            return res.json({ success: false, message: "Food item not found" });
+        }
+        const newReview = {
+            userName: userName || "Food Lover",
+            rating: Number(rating) || 5,
+            comment: comment || "",
+            date: new Date().toISOString()
+        };
+        const updatedReviews = [...(food.reviews || []), newReview];
+        const avgRating = Number(
+            (updatedReviews.reduce((sum, r) => sum + Number(r.rating), 0) / updatedReviews.length).toFixed(1)
+        );
+        food.reviews = updatedReviews;
+        food.rating = avgRating;
+        await food.save();
+        res.json({ success: true, message: "Review added!", data: food });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: "Error adding review" });
+    }
+};
+
+export { addFood, listFood, removeFood, updateFood, addReview };

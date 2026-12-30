@@ -5,7 +5,11 @@ const foodSchema = new mongoose.Schema({
     description:  {type:String,required:true},
     price:  {type:Number,required:true},
     image:  {type:String,required:true},
-    category:  {type:String,required:true}
+    category:  {type:String,required:true},
+    isVeg: {type:Boolean, default:true},
+    prepTime: {type:Number, default:25},
+    rating: {type:Number, default:4.5},
+    reviews: {type:Array, default:[]}
 })
 
 const foodModel = mongoose.models.food || mongoose.model("food",foodSchema)

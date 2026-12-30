@@ -6,16 +6,21 @@ const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
 
 // Place user order for frontend
 const placeOrder = async (req, res) => {
-    const frontend_url = "http://localhost:5174";
+    const frontend_url = req.headers.origin || process.env.FRONTEND_URL || "http://localhost:5174";
     try {
         const newOrder = new orderModel({
             userId: req.body.userId,
             items: req.body.items,
             amount: req.body.amount,
-            address: req.body.address
+            address: req.body.address,
+            paymentMethod: "Stripe",
+            promoCode: req.body.promoCode || "",
+            discount: Number(req.body.discount || 0)
         });
         await newOrder.save();
         await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
+
+        const discountRatio = req.body.discount ? Math.max(0.1, (req.body.amount - 2) / Math.max(1, req.body.amount - 2 + Number(req.body.discount))) : 1;
 
         const line_items = req.body.items.map((item) => ({
             price_data: {
@@ -23,21 +28,24 @@ const placeOrder = async (req, res) => {
                 product_data: {
                     name: item.name
                 },
-                unit_amount: item.price * 100 * 95.08
+                unit_amount: Math.round(item.price * discountRatio * 100 * 95.08)
             },
             quantity: item.quantity
         }));
 
-        line_items.push({
-            price_data: {
-                currency: "inr",
-                product_data: {
-                    name: "Delivery Charges"
+        const deliveryFee = req.body.promoCode === "FREEDEL" ? 0 : 2;
+        if (deliveryFee > 0) {
+            line_items.push({
+                price_data: {
+                    currency: "inr",
+                    product_data: {
+                        name: "Delivery Charges"
+                    },
+                    unit_amount: Math.round(deliveryFee * 100 * 95.08)
                 },
-                unit_amount: 2 * 100 * 95.08
-            },
-            quantity: 1
-        });
+                quantity: 1
+            });
+        }
 
        const session = await stripe.checkout.sessions.create({
     line_items: line_items,
@@ -53,6 +61,28 @@ const placeOrder = async (req, res) => {
     } catch (error) {
         console.log(error);
         res.json({ success: false, message: "Error processing order" });
+    }
+};
+
+// Place Cash on Delivery (COD) order
+const placeOrderCod = async (req, res) => {
+    try {
+        const newOrder = new orderModel({
+            userId: req.body.userId,
+            items: req.body.items,
+            amount: req.body.amount,
+            address: req.body.address,
+            payment: false,
+            paymentMethod: "COD",
+            promoCode: req.body.promoCode || "",
+            discount: Number(req.body.discount || 0)
+        });
+        await newOrder.save();
+        await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
+        res.json({ success: true, message: "Order Placed via Cash on Delivery!", orderId: newOrder._id });
+    } catch (error) {
+        console.log(error);
+        res.json({ success: false, message: "Error placing COD order" });
     }
 };
 const verifyOrder = async (req,res) => {
@@ -120,4 +150,4 @@ const updateStatus = async (req, res) => {
     }
 };
 
-export { placeOrder, verifyOrder, userOrders, listOrders, updateStatus };
+export { placeOrder, placeOrderCod, verifyOrder, userOrders, listOrders, updateStatus };
