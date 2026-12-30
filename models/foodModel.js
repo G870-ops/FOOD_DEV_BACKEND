@@ -9,6 +9,8 @@ const foodSchema = new mongoose.Schema({
     isVeg: {type:Boolean, default:true},
     prepTime: {type:Number, default:25},
     rating: {type:Number, default:4.5},
+    spiceLevel: {type:String, default:"Medium"},
+    mealType: {type:String, default:"All Day"},
     reviews: {type:Array, default:[]}
 })
 

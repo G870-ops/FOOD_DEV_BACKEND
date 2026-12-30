@@ -12,7 +12,9 @@ const addFood = async (req, res) => {
         category: req.body.category,
         image: image_filename,
         isVeg: req.body.isVeg !== undefined ? req.body.isVeg === "true" || req.body.isVeg === true : true,
-        prepTime: req.body.prepTime ? Number(req.body.prepTime) : 25
+        prepTime: req.body.prepTime ? Number(req.body.prepTime) : 25,
+        spiceLevel: req.body.spiceLevel || "Medium",
+        mealType: req.body.mealType || "All Day"
     });
 
     try {
@@ -62,7 +64,7 @@ const removeFood = async (req, res) => {
 // Update Food Item
 const updateFood = async (req, res) => {
     try {
-        const { id, name, description, price, category, isVeg, prepTime } = req.body;
+        const { id, name, description, price, category, isVeg, prepTime, spiceLevel, mealType } = req.body;
         const updateData = {};
         if (name !== undefined) updateData.name = name;
         if (description !== undefined) updateData.description = description;
@@ -70,6 +72,8 @@ const updateFood = async (req, res) => {
         if (category !== undefined) updateData.category = category;
         if (isVeg !== undefined) updateData.isVeg = isVeg === true || isVeg === "true";
         if (prepTime !== undefined) updateData.prepTime = Number(prepTime);
+        if (spiceLevel !== undefined) updateData.spiceLevel = spiceLevel;
+        if (mealType !== undefined) updateData.mealType = mealType;
 
         const updated = await foodModel.findByIdAndUpdate(id, updateData, { new: true });
         if (!updated) {
