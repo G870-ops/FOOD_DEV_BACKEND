@@ -2,80 +2,93 @@ import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import Stripe from "stripe";
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const stripe = process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
 
 // Place user order for frontend
 const placeOrder = async (req, res) => {
     const frontend_url = req.headers.origin || process.env.FRONTEND_URL || "http://localhost:5174";
+    let newOrder = null;
     try {
-        const newOrder = new orderModel({
-            userId: req.body.userId,
-            items: req.body.items,
-            amount: req.body.amount,
-            address: req.body.address,
-            paymentMethod: "Stripe",
-            promoCode: req.body.promoCode || "",
-            discount: Number(req.body.discount || 0)
-        });
-        await newOrder.save();
-        await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
-
-        const discountRatio = req.body.discount ? Math.max(0.1, (req.body.amount - 2) / Math.max(1, req.body.amount - 2 + Number(req.body.discount))) : 1;
-
-        const line_items = req.body.items.map((item) => ({
-            price_data: {
-                currency: "inr",
-                product_data: {
-                    name: item.name
-                },
-                unit_amount: Math.round(item.price * discountRatio * 100 * 95.08)
-            },
-            quantity: item.quantity
-        }));
-
-        const deliveryFee = req.body.promoCode === "FREEDEL" ? 0 : 2;
-        if (deliveryFee > 0) {
-            line_items.push({
-                price_data: {
-                    currency: "inr",
-                    product_data: {
-                        name: "Delivery Charges"
-                    },
-                    unit_amount: Math.round(deliveryFee * 100 * 95.08)
-                },
-                quantity: 1
+        if (!stripe) {
+            return res.json({
+                success: false,
+                message: "Online Stripe payment is not configured on the server. Please use Cash on Delivery (COD)."
             });
         }
 
-       const session = await stripe.checkout.sessions.create({
-    line_items: line_items,
-    mode: 'payment',
-    submit_type: 'pay', 
-    success_url: `${frontend_url}/verify?success=true&orderId=${newOrder._id}`,
-    cancel_url: `${frontend_url}/verify?success=false&orderId=${newOrder._id}`,
-    
-});
+        const finalAmount = Number(req.body.amount);
+        if (!finalAmount || finalAmount <= 0) {
+            return res.json({ success: false, message: "Invalid order amount" });
+        }
 
+        newOrder = new orderModel({
+            userId: req.body.userId,
+            items: req.body.items,
+            amount: finalAmount,
+            address: req.body.address,
+            paymentMethod: "Stripe",
+            promoCode: req.body.promoCode || "",
+            discount: Number(req.body.discount || 0),
+            deliveryTip: Number(req.body.deliveryTip || 0),
+            deliverySlot: req.body.deliverySlot || "Instant (10-25 mins)",
+            deliveryInstructions: req.body.deliveryInstructions || {}
+        });
+        await newOrder.save();
+
+        const itemNames = (req.body.items || []).map((i) => `${i.name} x${i.quantity}`).join(", ").slice(0, 200);
+        const unitAmountInrPaise = Math.max(5000, Math.round(finalAmount * 100 * 95.08));
+
+        const session = await stripe.checkout.sessions.create({
+            line_items: [
+                {
+                    price_data: {
+                        currency: "inr",
+                        product_data: {
+                            name: itemNames || "Food Delivery Order"
+                        },
+                        unit_amount: unitAmountInrPaise
+                    },
+                    quantity: 1
+                }
+            ],
+            mode: 'payment',
+            submit_type: 'pay',
+            success_url: `${frontend_url}/verify?success=true&orderId=${newOrder._id}`,
+            cancel_url: `${frontend_url}/verify?success=false&orderId=${newOrder._id}`,
+        });
+
+        await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
         res.json({ success: true, session_url: session.url });
 
     } catch (error) {
-        console.log(error);
-        res.json({ success: false, message: "Error processing order" });
+        console.log("Stripe placeOrder error:", error);
+        if (newOrder && newOrder._id) {
+            await orderModel.findByIdAndDelete(newOrder._id).catch(() => {});
+        }
+        res.json({ success: false, message: error.message || "Error processing Stripe payment" });
     }
 };
 
 // Place Cash on Delivery (COD) order
 const placeOrderCod = async (req, res) => {
     try {
+        const finalAmount = Number(req.body.amount);
+        if (!finalAmount || finalAmount <= 0) {
+            return res.json({ success: false, message: "Invalid order amount" });
+        }
+
         const newOrder = new orderModel({
             userId: req.body.userId,
             items: req.body.items,
-            amount: req.body.amount,
+            amount: finalAmount,
             address: req.body.address,
             payment: false,
             paymentMethod: "COD",
             promoCode: req.body.promoCode || "",
-            discount: Number(req.body.discount || 0)
+            discount: Number(req.body.discount || 0),
+            deliveryTip: Number(req.body.deliveryTip || 0),
+            deliverySlot: req.body.deliverySlot || "Instant (10-25 mins)",
+            deliveryInstructions: req.body.deliveryInstructions || {}
         });
         await newOrder.save();
         await userModel.findByIdAndUpdate(req.body.userId, { cartData: {} });
@@ -93,9 +106,8 @@ const verifyOrder = async (req,res) => {
             res.json({success:true,message:"Paid"})
         }
         else{
-            await orderModel.findByIdAndUpdate(orderId);
-            res.json({success:true,message:"Not Paid"})
-
+            await orderModel.findByIdAndDelete(orderId);
+            res.json({success:false,message:"Not Paid"})
         }
     } catch (error) {
         console.log(error);

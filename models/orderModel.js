@@ -10,7 +10,10 @@ const orderSchema = new mongoose.Schema({
     payment: { type: Boolean, default: false },
     paymentMethod: { type: String, default: "Stripe" },
     promoCode: { type: String, default: "" },
-    discount: { type: Number, default: 0 }
+    discount: { type: Number, default: 0 },
+    deliveryTip: { type: Number, default: 0 },
+    deliverySlot: { type: String, default: "Instant (10-25 mins)" },
+    deliveryInstructions: { type: Object, default: {} }
 });
 
 const orderModel = mongoose.models.order || mongoose.model("order", orderSchema);
