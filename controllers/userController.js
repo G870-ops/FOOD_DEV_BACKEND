@@ -12,16 +12,19 @@ const createToken = (id) => {
 const loginUser = async (req, res) => {
     const { email, password } = req.body;
     try {
+        if (!email || !password) {
+            return res.json({ success: false, message: "Please enter both email and password" });
+        }
         const user = await userModel.findOne({ email });
 
         if (!user) {
-            return res.json({ success: false, message: "User doesn't exist" });
+            return res.json({ success: false, message: "No account found with this email" });
         }
 
         const isMatch = await bcrypt.compare(password, user.password);
 
         if (!isMatch) {
-            return res.json({ success: false, message: "Invalid credentials" });
+            return res.json({ success: false, message: "Incorrect password. Please try again." });
         }
 
         const token = createToken(user._id);
@@ -29,7 +32,35 @@ const loginUser = async (req, res) => {
 
     } catch (error) {
         console.log(error);
-        res.json({ success: false, message: "Error logging in" });
+        res.json({ success: false, message: "Error logging in. Please try again." });
+    }
+}
+
+// 1-Click Demo Login for HR / Evaluators
+const demoLoginUser = async (req, res) => {
+    try {
+        const demoEmail = "demo@quickbite.com";
+        let user = await userModel.findOne({ email: demoEmail });
+        if (!user) {
+            const salt = await bcrypt.genSalt(10);
+            const hashedPassword = await bcrypt.hash("QuickBite@Demo123", salt);
+            user = await userModel.create({
+                name: "HR Demo User",
+                email: demoEmail,
+                password: hashedPassword,
+                cartData: {},
+                favorites: []
+            });
+        }
+        const token = createToken(user._id);
+        res.json({
+            success: true,
+            token,
+            user: { name: user.name, email: user.email, favorites: user.favorites || [] }
+        });
+    } catch (error) {
+        console.log("Demo login error:", error);
+        res.json({ success: false, message: "Demo login temporarily unavailable" });
     }
 }
 
@@ -106,4 +137,4 @@ const toggleFavorite = async (req, res) => {
     }
 };
 
-export { loginUser, registerUser, getUserProfile, toggleFavorite }
+export { loginUser, demoLoginUser, registerUser, getUserProfile, toggleFavorite }
