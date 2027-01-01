@@ -137,4 +137,27 @@ const toggleFavorite = async (req, res) => {
     }
 };
 
-export { loginUser, demoLoginUser, registerUser, getUserProfile, toggleFavorite }
+// Admin Login
+const adminLogin = async (req, res) => {
+    try {
+        const { email, password } = req.body;
+        const validEmail = process.env.ADMIN_EMAIL || "admin@quickbite.com";
+        const validPassword = process.env.ADMIN_PASSWORD || "QuickBite@Admin123";
+
+        if (!email || !password) {
+            return res.json({ success: false, message: "Please enter admin email and password" });
+        }
+
+        if (email !== validEmail || password !== validPassword) {
+            return res.json({ success: false, message: "Invalid admin credentials" });
+        }
+
+        const token = jwt.sign({ role: "admin", email }, process.env.JWT_SECRET, { expiresIn: "7d" });
+        res.json({ success: true, token, admin: { email, name: "QuickBite Admin" } });
+    } catch (error) {
+        console.log("Admin login error:", error);
+        res.json({ success: false, message: "Error logging in as admin" });
+    }
+};
+
+export { loginUser, demoLoginUser, adminLogin, registerUser, getUserProfile, toggleFavorite }
