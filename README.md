@@ -7,7 +7,7 @@ RESTful API server for **QuickBite** built with **Node.js, Express 5, MongoDB (M
 - **Auth & Profile**:
   - `POST /api/user/register` — Register user
   - `POST /api/user/login` — Login with email & password
-  - `POST /api/user/demo-login` — 1-Click HR Demo User login
+  - `POST /api/user/demo-login` — 1-Click Demo User login
   - `POST /api/user/profile` — Get authenticated user profile
   - `POST /api/user/favorite` — Toggle favorite dish
 - **Food & Reviews**:

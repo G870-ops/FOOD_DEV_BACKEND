@@ -36,7 +36,7 @@ const loginUser = async (req, res) => {
     }
 }
 
-// 1-Click Demo Login for HR / Evaluators
+// 1-Click Demo Login
 const demoLoginUser = async (req, res) => {
     try {
         const demoEmail = "demo@quickbite.com";
@@ -45,12 +45,15 @@ const demoLoginUser = async (req, res) => {
             const salt = await bcrypt.genSalt(10);
             const hashedPassword = await bcrypt.hash("QuickBite@Demo123", salt);
             user = await userModel.create({
-                name: "HR Demo User",
+                name: "Demo User",
                 email: demoEmail,
                 password: hashedPassword,
                 cartData: {},
                 favorites: []
             });
+        } else if (user.name === "HR Demo User") {
+            user.name = "Demo User";
+            await user.save();
         }
         const token = createToken(user._id);
         res.json({
